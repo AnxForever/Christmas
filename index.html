@@ -1,0 +1,1322 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Grand Luxury Tree Final v2</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@400;700&family=Montserrat:wght@300;400&display=swap');
+
+        body { margin: 0; overflow: hidden; background-color: #000000; font-family: 'Montserrat', sans-serif; }
+        #canvas-container { width: 100vw; height: 100vh; position: absolute; top: 0; left: 0; z-index: 1; }
+        
+        /* UI Overlay - Minimalist */
+        #ui-layer {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            z-index: 10; pointer-events: none;
+            /* Removed flex centering to allow absolute positioning of children */
+            display: block; 
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        /* Typography - Centerpiece */
+        h1 { 
+            color: #f0f8ff; 
+            font-size: 72px; /* Larger title */
+            margin: 0; 
+            font-weight: 400; 
+            letter-spacing: 12px; 
+            text-transform: uppercase;
+            text-shadow: 0 0 20px rgba(255, 255, 255, 0.4), 0 0 40px rgba(200, 230, 255, 0.2); 
+            background: linear-gradient(to bottom, #ffffff 30%, #aaccff 100%);
+            background-clip: text; -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+            font-family: 'Cinzel Decorative', cursive; /* More decorative font */
+            opacity: 0.95;
+            animation: glowPulse 4s infinite alternate;
+        }
+
+        @keyframes glowPulse {
+            from { text-shadow: 0 0 20px rgba(255, 255, 255, 0.4); }
+            to { text-shadow: 0 0 30px rgba(255, 255, 255, 0.7), 0 0 60px rgba(100, 200, 255, 0.4); }
+        }
+
+        /* Upload Button - Modern & Glassmorphism */
+        .upload-wrapper {
+            margin-top: 40px; /* More separation */
+            pointer-events: auto;
+            text-align: center;
+            transition: opacity 0.5s ease;
+        }
+        
+        .upload-btn {
+            background: rgba(255, 255, 255, 0.05); 
+            border: 1px solid rgba(255, 255, 255, 0.2); 
+            color: #e0f7fa; 
+            padding: 14px 36px; 
+            cursor: pointer; 
+            text-transform: uppercase; 
+            letter-spacing: 4px; 
+            font-size: 12px;
+            font-family: 'Montserrat', sans-serif;
+            font-weight: 300;
+            transition: all 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+            display: inline-block;
+            backdrop-filter: blur(10px);
+            border-radius: 30px; /* Rounded pill shape */
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
+        }
+        
+        .upload-btn:hover { 
+            background: rgba(255, 255, 255, 0.15); 
+            color: #ffffff; 
+            border-color: rgba(255, 255, 255, 0.6);
+            transform: translateY(-2px);
+            box-shadow: 0 0 25px rgba(255, 255, 255, 0.3);
+        }
+
+        .hint-text {
+            color: rgba(200, 230, 255, 0.6);
+            font-size: 10px;
+            margin-top: 15px;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            font-family: 'Montserrat', sans-serif;
+        }
+
+        /* Status UI - Floating Tag */
+        #status-indicator {
+            position: absolute; top: 30px; right: 30px;
+            color: #e0f7fa; 
+            font-family: 'Montserrat', sans-serif;
+            font-size: 11px; letter-spacing: 3px;
+            text-transform: uppercase;
+            background: rgba(0, 20, 40, 0.4);
+            padding: 8px 20px; 
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 20px;
+            backdrop-filter: blur(8px);
+            pointer-events: none; z-index: 20;
+            transition: all 0.3s;
+        }
+
+        /* Debug console */
+        #debug-console {
+            position: absolute; bottom: 10px; left: 10px;
+            color: #0f0; background: rgba(0,0,0,0.7);
+            padding: 10px; font-family: monospace; font-size: 12px;
+            pointer-events: none; z-index: 200;
+            max-width: 300px;
+            display: none; /* Hidden by default */
+        }
+    </style>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/",
+                "@mediapipe/tasks-vision": "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3/+esm"
+            }
+        }
+    </script>
+</head>
+<body>
+
+    <div id="loader">
+        <div class="spinner"></div>
+        <div class="loader-text">Loading Holiday Magic</div>
+    </div>
+    
+    <!-- Hidden Canvas for Text Generation -->
+    <canvas id="text-canvas" width="1024" height="256" style="display:none;"></canvas>
+
+    <div id="status-indicator">Mode: Christmas Tree</div>
+
+    <div id="canvas-container"></div>
+
+    <div id="ui-layer">
+        <!-- Main Title moved to top left -->
+        <h1 style="position: absolute; top: 40px; left: 60px; font-size: 64px; text-align: left;">
+            Merry<br>Christmas
+        </h1>
+        
+        <!-- Controls moved to bottom right -->
+        <div class="upload-wrapper" style="position: absolute; bottom: 60px; right: 60px; text-align: right; margin: 0;">
+            <label class="upload-btn">
+                Add Memories
+                <input type="file" id="file-input" multiple accept="image/*">
+            </label>
+            <div class="hint-text" style="margin-top: 15px;">
+                Press 'H' to Hide Controls | Press 'D' for Debug<br>
+                <span style="color:#fff; margin-top:5px; display:inline-block;">☝️ Point to Open Photo | 👇 Swipe Down for Next</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Webcam hidden structure -->
+    <div id="webcam-wrapper">
+        <video id="webcam" autoplay playsinline style="display:none;"></video>
+        <canvas id="webcam-preview"></canvas>
+    </div>
+
+    <div id="debug-console">Initializing...</div>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+        import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+        import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+        import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+        import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'; 
+        import { FilesetResolver, HandLandmarker } from '@mediapipe/tasks-vision';
+
+        // --- CONFIGURATION ---
+        const CONFIG = {
+            colors: {
+                bg: 0x000000, 
+                champagneGold: 0xffd966, 
+                deepGreen: 0x03180a,     
+                accentRed: 0x990000,     
+            },
+            particles: {
+                ornamentCount: 150,     // Reduced from 1000 to just serve as decorations
+                volumeCount: 12000,      // New main body particles
+                dustCount: 2000, 
+                treeHeight: 24,  
+                treeRadius: 9    
+            },
+            snow: {
+                count: 1000,
+                range: 60,
+                fallSpeed: 2.0
+            },
+            camera: {
+                z: 50 
+            }
+        };
+
+        const STATE = {
+            mode: 'TREE', 
+            focusIndex: -1, 
+            focusTarget: null,
+            hand: { detected: false, x: 0, y: 0 },
+            rotation: { x: 0, y: 0 },
+            gesture: {
+                current: null,
+                startTime: 0,
+                lastTriggerTime: 0,
+                cooldown: 1500, // ms between mode changes
+                holdDuration: 500 // ms to hold gesture before triggering
+            },
+            currentPhotoIndex: 0
+        };
+
+        let scene, camera, renderer, composer;
+        let mainGroup; 
+        let clock = new THREE.Clock();
+        let particleSystem = []; 
+        let volumeSystem; // New particle system for tree body
+        let volumeData = { posTree: [], posScatter: [], posText: [], velocities: [] };
+        let photoMeshGroup = new THREE.Group();
+        let handLandmarker, video, webcamCanvas, webcamCtx;
+        let caneTexture; 
+        
+        // Font variable
+        let textPoints = [];
+
+        // Snow variables
+        let snowSystem, snowGeo, snowVelocities; 
+
+        function log(msg) {
+            console.log(msg);
+            const debugEl = document.getElementById('debug-console');
+            if (debugEl) {
+                debugEl.style.display = 'block';
+                debugEl.innerText = msg;
+                setTimeout(() => { if(debugEl.innerText === msg) debugEl.style.display = 'none'; }, 5000);
+            }
+        }
+        
+        function updateStatusUI(text) {
+            const el = document.getElementById('status-indicator');
+            if(el) el.innerText = text;
+        }
+
+        async function init() {
+            try {
+                initThree();
+                setupEnvironment(); 
+                setupLights();
+                createTextures();
+                createTreeVolume(); // Create the main particle body
+                createParticles();  // Create ornaments
+                createDust();     
+                createSnow();
+                // createDefaultPhotos(); // Removed default photo
+                setupPostProcessing();
+                setupEvents();
+                
+                log("Initializing MediaPipe...");
+                // Non-blocking initialization
+                initMediaPipe().then(() => {
+                    log("MediaPipe Ready!");
+                }).catch(err => {
+                    console.warn("Hand tracking failed to load:", err);
+                    log("Hand Tracking Unavailable: " + err.message);
+                    alert("手势识别启动失败：\n" + err.message + "\n\n请确保网络畅通（需要下载AI模型），并允许摄像头权限。");
+                });
+                
+                const loader = document.getElementById('loader');
+                loader.style.opacity = 0;
+                setTimeout(() => loader.remove(), 800);
+
+                animate();
+            } catch (err) {
+                console.error(err);
+                const loaderText = document.querySelector('.loader-text');
+                if (loaderText) loaderText.innerText = "Error: " + err.message;
+                alert("Initialization Failed: " + err.message);
+            }
+        }
+
+        function initThree() {
+            const container = document.getElementById('canvas-container');
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(CONFIG.colors.bg);
+            scene.fog = new THREE.FogExp2(CONFIG.colors.bg, 0.01); 
+
+            camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(0, 2, CONFIG.camera.z); 
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: "high-performance" });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.toneMapping = THREE.ReinhardToneMapping; 
+            renderer.toneMappingExposure = 2.2; 
+            container.appendChild(renderer.domElement);
+
+            mainGroup = new THREE.Group();
+            scene.add(mainGroup);
+        }
+
+        function setupEnvironment() {
+            const pmremGenerator = new THREE.PMREMGenerator(renderer);
+            scene.environment = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+        }
+
+        function setupLights() {
+            const ambient = new THREE.AmbientLight(0xffffff, 0.6);
+            scene.add(ambient);
+
+            const innerLight = new THREE.PointLight(0xffaa00, 2, 20);
+            innerLight.position.set(0, 5, 0);
+            mainGroup.add(innerLight);
+
+            const spotGold = new THREE.SpotLight(0xffcc66, 1200);
+            spotGold.position.set(30, 40, 40);
+            spotGold.angle = 0.5;
+            spotGold.penumbra = 0.5;
+            scene.add(spotGold);
+
+            const spotBlue = new THREE.SpotLight(0x6688ff, 600);
+            spotBlue.position.set(-30, 20, -30);
+            scene.add(spotBlue);
+            
+            const fill = new THREE.DirectionalLight(0xffeebb, 0.8);
+            fill.position.set(0, 0, 50);
+            scene.add(fill);
+        }
+
+        function setupPostProcessing() {
+            const renderScene = new RenderPass(scene, camera);
+            // High Intensity Bloom for Neon Look
+            const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 2.5, 0.5, 0.9);
+            bloomPass.threshold = 0.3; // Higher threshold to reduce glare
+            bloomPass.strength = 0.8;  // Reduced from 1.2 for more natural look
+            bloomPass.radius = 0.8;    // Wide spread
+
+            composer = new EffectComposer(renderer);
+            composer.addPass(renderScene);
+            composer.addPass(bloomPass);
+        }
+
+        // Adjust bloom intensity dynamically based on mode
+        function updateBloomIntensity(mode) {
+            if (!composer || !composer.passes[1]) return;
+            const bloom = composer.passes[1];
+            
+            if (mode === 'FOCUS') {
+                // Dim bloom significantly for photos to be clear
+                bloom.strength = THREE.MathUtils.lerp(bloom.strength, 0.05, 0.1);
+                bloom.threshold = THREE.MathUtils.lerp(bloom.threshold, 0.8, 0.1);
+            } else {
+                // Normal bloom for tree
+                bloom.strength = THREE.MathUtils.lerp(bloom.strength, 0.8, 0.05);
+                bloom.threshold = THREE.MathUtils.lerp(bloom.threshold, 0.3, 0.05);
+            }
+        }
+
+        function createTextures() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 128; canvas.height = 128;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0,0,128,128);
+            ctx.fillStyle = '#880000'; 
+            ctx.beginPath();
+            for(let i=-128; i<256; i+=32) {
+                ctx.moveTo(i, 0); ctx.lineTo(i+32, 128); ctx.lineTo(i+16, 128); ctx.lineTo(i-16, 0);
+            }
+            ctx.fill();
+            caneTexture = new THREE.CanvasTexture(canvas);
+            caneTexture.wrapS = THREE.RepeatWrapping;
+            caneTexture.wrapT = THREE.RepeatWrapping;
+            caneTexture.repeat.set(3, 3);
+        }
+
+        class Particle {
+            constructor(mesh, type, isDust = false) {
+                this.mesh = mesh;
+                this.type = type;
+                this.isDust = isDust;
+                
+                this.posTree = new THREE.Vector3();
+                this.posScatter = new THREE.Vector3();
+                this.baseScale = mesh.scale.x; 
+
+                // Individual Spin Speed
+                // Photos spin slower to be readable
+                const speedMult = (type === 'PHOTO') ? 0.3 : 2.0;
+
+                this.spinSpeed = new THREE.Vector3(
+                    (Math.random() - 0.5) * speedMult,
+                    (Math.random() - 0.5) * speedMult,
+                    (Math.random() - 0.5) * speedMult
+                );
+                
+                // Orbit parameters for Tree Mode
+                this.orbitAngle = Math.random() * Math.PI * 2;
+                this.orbitRadius = CONFIG.particles.treeRadius + 5 + Math.random() * 8; // Outside tree
+                this.orbitSpeed = 0.2 + Math.random() * 0.3;
+                this.orbitY = (Math.random() - 0.5) * 20; // Spread vertically
+
+                this.calculatePositions();
+            }
+
+            calculatePositions() {
+                // TREE: Tight Spiral
+                const h = CONFIG.particles.treeHeight;
+                const halfH = h / 2;
+                let t = Math.random(); 
+                t = Math.pow(t, 0.8); 
+                const y = (t * h) - halfH;
+                let rMax = CONFIG.particles.treeRadius * (1.0 - t); 
+                if (rMax < 0.5) rMax = 0.5;
+                const angle = t * 50 * Math.PI + Math.random() * Math.PI; 
+                const r = rMax * (0.8 + Math.random() * 0.4); 
+                this.posTree.set(Math.cos(angle) * r, y, Math.sin(angle) * r);
+
+                // SCATTER: 3D Sphere
+                let rScatter = this.isDust ? (12 + Math.random()*20) : (8 + Math.random()*12);
+                const theta = Math.random() * Math.PI * 2;
+                const phi = Math.acos(2 * Math.random() - 1);
+                this.posScatter.set(
+                    rScatter * Math.sin(phi) * Math.cos(theta),
+                    rScatter * Math.sin(phi) * Math.sin(theta),
+                    rScatter * Math.cos(phi)
+                );
+            }
+
+            update(dt, mode, focusTargetMesh) {
+                let target = this.posTree;
+                
+                if (mode === 'SCATTER' || mode === 'TEXT') target = this.posScatter; // Scatter decorations when in Text Mode
+                else if (mode === 'FOCUS') {
+                    if (this.mesh === focusTargetMesh) {
+                        const desiredWorldPos = new THREE.Vector3(0, 2, 35);
+                        const invMatrix = new THREE.Matrix4().copy(mainGroup.matrixWorld).invert();
+                        target = desiredWorldPos.applyMatrix4(invMatrix);
+                    } else {
+                        target = this.posScatter;
+                    }
+                }
+
+                // Movement Easing
+                const lerpSpeed = (mode === 'FOCUS' && this.mesh === focusTargetMesh) ? 5.0 : 2.0; 
+                this.mesh.position.lerp(target, lerpSpeed * dt);
+
+                // Rotation Logic - CRITICAL: Ensure spin happens in Scatter
+                if (mode === 'SCATTER' || mode === 'TEXT') {
+                    this.mesh.rotation.x += this.spinSpeed.x * dt;
+                    this.mesh.rotation.y += this.spinSpeed.y * dt;
+                    this.mesh.rotation.z += this.spinSpeed.z * dt; // Added Z for more natural tumble
+                } else if (mode === 'TREE') {
+                    if (this.type === 'PHOTO') {
+                        // Orbit Logic for Photos
+                        this.orbitAngle += this.orbitSpeed * dt;
+                        target = new THREE.Vector3(
+                            Math.cos(this.orbitAngle) * this.orbitRadius,
+                            this.orbitY + Math.sin(clock.elapsedTime + this.mesh.id) * 1.5,
+                            Math.sin(this.orbitAngle) * this.orbitRadius
+                        );
+                        // Make photo look at camera
+                        this.mesh.lookAt(camera.position);
+                        this.mesh.position.lerp(target, lerpSpeed * dt);
+                    } else {
+                        // Reset rotations slowly for tree particles
+                        this.mesh.rotation.x = THREE.MathUtils.lerp(this.mesh.rotation.x, 0, dt);
+                        this.mesh.rotation.z = THREE.MathUtils.lerp(this.mesh.rotation.z, 0, dt);
+                        this.mesh.rotation.y += 0.5 * dt; 
+                    }
+                }
+                
+                if (mode === 'FOCUS' && this.mesh === focusTargetMesh) {
+                    this.mesh.lookAt(camera.position); 
+                }
+
+                // Scale Logic
+                let s = this.baseScale;
+                if (this.isDust) {
+                    s = this.baseScale * (0.8 + 0.4 * Math.sin(clock.elapsedTime * 4 + this.mesh.id));
+                    if (mode === 'TREE') s = 0; 
+                } else if ((mode === 'SCATTER' || mode === 'TEXT') && this.type === 'PHOTO') { // Hide photos in text mode too? Or show? Let's hide them to focus on text
+                    s = 0; // Hide photos in scatter/text
+                } else if (mode === 'TEXT' && !this.isDust) {
+                    s = 0; // Hide all ornaments in text mode
+                } else if (mode === 'SCATTER' && this.type === 'PHOTO') {
+                    // Large preview size in scatter
+                    s = this.baseScale * 2.5; 
+                } else if (mode === 'FOCUS') {
+                    if (this.mesh === focusTargetMesh) {
+                        s = 4.5; 
+                    } else {
+                        // Dim others significantly
+                        s = this.baseScale * 0.1;
+                    }
+                }
+                
+                this.mesh.scale.lerp(new THREE.Vector3(s,s,s), 4*dt);
+            }
+        }
+
+        // --- TEXT GENERATION ---
+        function createTextPoints() {
+            const canvas = document.getElementById('text-canvas');
+            const ctx = canvas.getContext('2d');
+            
+            // Clear
+            ctx.fillStyle = 'black';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // Draw Text
+            // Reduced font size from 120px to 80px for a more refined look
+            ctx.font = 'bold 80px "Microsoft YaHei", sans-serif'; 
+            ctx.fillStyle = 'white';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('圣诞快乐 少杰', canvas.width/2, canvas.height/2);
+            
+            // Sample Points
+            const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            const data = imageData.data;
+            const points = [];
+            
+            // Grid sampling
+            const step = 4; 
+            for(let y=0; y<canvas.height; y+=step) {
+                for(let x=0; x<canvas.width; x+=step) {
+                    const i = (y * canvas.width + x) * 4;
+                    if(data[i] > 128) { // If pixel is bright enough
+                        // Map to 3D space
+                        // Center is 0,0
+                        // Scale up: multiply by 0.15 -> 0.12 (slightly smaller spread)
+                        const px = (x - canvas.width/2) * 0.12; 
+                        const py = -(y - canvas.height/2) * 0.12; 
+                        points.push(new THREE.Vector3(px, py, 0));
+                    }
+                }
+            }
+            return points;
+        }
+
+        function createStarGeometry(innerRadius, outerRadius, thickness) {
+            const shape = new THREE.Shape();
+            const points = 5;
+            const angleStep = Math.PI / points;
+            
+            for (let i = 0; i < 2 * points; i++) {
+                // Angle 0 is straight up if we use sin(a)*r for x, cos(a)*r for y
+                const r = (i % 2 === 0) ? outerRadius : innerRadius;
+                const a = i * angleStep;
+                
+                const x = Math.sin(a) * r;
+                const y = Math.cos(a) * r;
+                
+                if (i === 0) shape.moveTo(x, y);
+                else shape.lineTo(x, y);
+            }
+            shape.closePath();
+            
+            const geom = new THREE.ExtrudeGeometry(shape, {
+                depth: thickness,
+                bevelEnabled: true,
+                bevelThickness: 0.1,
+                bevelSize: 0.05,
+                bevelSegments: 3
+            });
+            geom.center(); 
+            return geom;
+        }
+
+        // --- CREATION ---
+        function createTreeVolume() {
+            // Generate text points first
+            const rawTextPoints = createTextPoints();
+            textPoints = rawTextPoints; // Store for global usage if needed
+
+            // Increased particle count for better text resolution
+            const count = 20000; // Increased from 12000
+            CONFIG.particles.volumeCount = count; // Update config ref
+
+            const geo = new THREE.BufferGeometry();
+            const pos = new Float32Array(count * 3);
+            const sizes = new Float32Array(count);
+            const colors = new Float32Array(count * 3);
+            
+            volumeData.posTree = new Float32Array(count * 3);
+            volumeData.posScatter = new Float32Array(count * 3);
+            volumeData.posText = new Float32Array(count * 3); // New text array
+            volumeData.velocities = [];
+
+            // Natural Palette
+            const colorDeepGreen = new THREE.Color(0x052b10); // Deep forest green
+            const colorBrightGreen = new THREE.Color(0x2d5a27); // Mid green
+            const colorSnow = new THREE.Color(0xe0f7fa);      // Icy white
+            const colorGold = new THREE.Color(0xffd700);      // Gold lights
+
+            // Levels for Tiered Structure
+            const levels = 16; 
+
+            for(let i=0; i<count; i++) {
+                // --- TREE SHAPE: Organic Tiers ---
+                
+                // 1. Assign to a Tier
+                // Use a biased random to put more particles at bottom tiers
+                let t = Math.random();
+                t = Math.pow(t, 1.2); 
+                const levelIdx = Math.floor(t * levels);
+                const levelProgress = levelIdx / levels; // 0 (top) to 1 (bottom) ?? No, 0 to levels
+                
+                // Let's invert: 0 is bottom, 1 is top
+                // Actually t goes 0..1. Let's say 0 is top, 1 is bottom for cone width?
+                // Standard: y from -h/2 to h/2
+                
+                // Re-map t to height
+                // t=0 -> Bottom, t=1 -> Top
+                const h = CONFIG.particles.treeHeight;
+                const yBase = (t * h) - h/2;
+                
+                // Radius at this height
+                const rMax = CONFIG.particles.treeRadius * (1.0 - t);
+                
+                // 2. Branch Structure
+                // Instead of random angle, cluster around "branches"
+                // Number of branches decreases with height
+                const branchCount = Math.max(3, Math.floor(12 * (1-t))); 
+                const branchIdx = Math.floor(Math.random() * branchCount);
+                
+                // Base Angle for this branch
+                // Add twist as we go up (Golden Angle)
+                const branchAngleBase = (branchIdx / branchCount) * Math.PI * 2 + (t * Math.PI * 10);
+                
+                // Add noise to angle to create "volume" around the branch line
+                const angleNoise = (Math.random() - 0.5) * 0.5; 
+                const angle = branchAngleBase + angleNoise;
+                
+                // Distance from center (along the branch)
+                // Bias towards outside for "tips"
+                const distT = Math.sqrt(Math.random());
+                const r = rMax * distT;
+                
+                // 3. Droop Effect (Boughs hang down)
+                // The further out, the more it droops
+                const droop = Math.sin(distT * Math.PI) * 1.5 * (1-t); // More droop at bottom
+                const y = yBase - droop;
+
+                const tx = Math.cos(angle) * r;
+                const ty = y;
+                const tz = Math.sin(angle) * r;
+
+                volumeData.posTree[i*3] = tx;
+                volumeData.posTree[i*3+1] = ty;
+                volumeData.posTree[i*3+2] = tz;
+
+                // Initial Pos
+                pos[i*3] = tx;
+                pos[i*3+1] = ty;
+                pos[i*3+2] = tz;
+
+                // --- SCATTER SHAPE ---
+                const sr = 10 + Math.random() * 20;
+                const sa = Math.random() * Math.PI * 2;
+                const sb = Math.acos(2 * Math.random() - 1);
+                volumeData.posScatter[i*3] = sr * Math.sin(sb) * Math.cos(sa);
+                volumeData.posScatter[i*3+1] = sr * Math.sin(sb) * Math.sin(sa);
+                volumeData.posScatter[i*3+2] = sr * Math.cos(sb);
+
+                // --- TEXT SHAPE ---
+                if (rawTextPoints.length > 0) {
+                    // Map particles to text points cyclically
+                    const pt = rawTextPoints[i % rawTextPoints.length];
+                    // Add some jitter to make it look like "stardust text"
+                    volumeData.posText[i*3] = pt.x + (Math.random()-0.5)*0.1;
+                    volumeData.posText[i*3+1] = pt.y + (Math.random()-0.5)*0.1;
+                    volumeData.posText[i*3+2] = pt.z + (Math.random()-0.5)*0.1;
+                } else {
+                    // If no text points (shouldn't happen), scatter
+                    volumeData.posText[i*3] = volumeData.posScatter[i*3];
+                    volumeData.posText[i*3+1] = volumeData.posScatter[i*3+1];
+                    volumeData.posText[i*3+2] = volumeData.posScatter[i*3+2];
+                }
+
+                // --- VISUALS ---
+                // Size: Inner particles smaller, tips larger
+                sizes[i] = Math.random() * 0.3 + 0.1;
+                
+                // Color Logic
+                // Tips (distT > 0.8) -> Snow or Gold
+                // Inner -> Deep Green
+                const c = new THREE.Color();
+                if (distT > 0.85) {
+                    if (Math.random() > 0.7) {
+                        c.copy(colorGold); // Lights at tips
+                        sizes[i] *= 1.5;   // Bigger lights
+                    } else {
+                        c.copy(colorSnow); // Snow at tips
+                    }
+                } else {
+                    // Mix deep and bright green for depth
+                    c.lerpColors(colorDeepGreen, colorBrightGreen, Math.random());
+                }
+                
+                colors[i*3] = c.r;
+                colors[i*3+1] = c.g;
+                colors[i*3+2] = c.b;
+            }
+
+            geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+            geo.setAttribute('size', new THREE.BufferAttribute(sizes, 1));
+            geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+            // Texture: Soft Glow
+            const canvas = document.createElement('canvas');
+            canvas.width = 32; canvas.height = 32;
+            const ctx = canvas.getContext('2d');
+            const g = ctx.createRadialGradient(16,16,0, 16,16,16);
+            g.addColorStop(0, 'rgba(255,255,255,1)');
+            g.addColorStop(0.2, 'rgba(255,255,255,0.8)');
+            g.addColorStop(0.5, 'rgba(255,255,255,0.2)');
+            g.addColorStop(1, 'rgba(0,0,0,0)');
+            ctx.fillStyle = g;
+            ctx.fillRect(0,0,32,32);
+            const tex = new THREE.CanvasTexture(canvas);
+
+            const mat = new THREE.PointsMaterial({
+                size: 0.5,
+                map: tex,
+                vertexColors: true,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false,
+                transparent: true,
+                opacity: 0.9,
+                sizeAttenuation: true
+            });
+
+            volumeSystem = new THREE.Points(geo, mat);
+            mainGroup.add(volumeSystem);
+        }
+
+        function updateVolumeParticles(dt, mode) {
+            if(!volumeSystem) return;
+            const pos = volumeSystem.geometry.attributes.position.array;
+            
+            // Determine target based on mode
+            let targetKey = 'posTree';
+            if (mode === 'SCATTER' || mode === 'FOCUS') targetKey = 'posScatter';
+            else if (mode === 'TEXT') targetKey = 'posText';
+            
+            const targetArr = volumeData[targetKey];
+            
+            // Lerp speed
+            const speed = 2.0 * dt;
+            
+            for(let i=0; i<CONFIG.particles.volumeCount; i++) {
+                const ix = i*3;
+                pos[ix] += (targetArr[ix] - pos[ix]) * speed;
+                pos[ix+1] += (targetArr[ix+1] - pos[ix+1]) * speed;
+                pos[ix+2] += (targetArr[ix+2] - pos[ix+2]) * speed;
+                
+                // Add subtle sparkle movement
+                if(mode === 'TREE') {
+                     pos[ix+1] += Math.sin(clock.elapsedTime * 2 + i) * 0.01;
+                }
+            }
+            volumeSystem.geometry.attributes.position.needsUpdate = true;
+            
+            // Rotate the whole volume slowly
+            if(mode === 'TREE') {
+                volumeSystem.rotation.y += 0.05 * dt;
+            } else if (mode === 'TEXT') {
+                 // Stop rotation or rotate very slowly for text readability
+                 // Smoothly reset rotation to 0? Or just stop.
+                 volumeSystem.rotation.y = THREE.MathUtils.lerp(volumeSystem.rotation.y, 0, dt);
+            } else {
+                volumeSystem.rotation.y += 0.2 * dt; // Spin faster when scattered
+            }
+        }
+
+        function createParticles() {
+            const sphereGeo = new THREE.SphereGeometry(0.5, 32, 32); 
+            // Replaced Box/Octahedron with Real Star Shape
+            const starGeo = createStarGeometry(0.25, 0.5, 0.15);
+            
+            const curve = new THREE.CatmullRomCurve3([
+                new THREE.Vector3(0, -0.5, 0), new THREE.Vector3(0, 0.3, 0),
+                new THREE.Vector3(0.1, 0.5, 0), new THREE.Vector3(0.3, 0.4, 0)
+            ]);
+            const candyGeo = new THREE.TubeGeometry(curve, 16, 0.08, 8, false);
+
+            const goldMat = new THREE.MeshStandardMaterial({
+                color: CONFIG.colors.champagneGold,
+                metalness: 1.0, roughness: 0.1,
+                envMapIntensity: 2.0, 
+                emissive: 0x443300,   
+                emissiveIntensity: 0.3
+            });
+
+            // Make the stars shiny gold/white mix
+            const shinyStarMat = new THREE.MeshStandardMaterial({
+                color: 0xffffee,
+                metalness: 1.0, roughness: 0.0,
+                emissive: 0x665533,
+                emissiveIntensity: 0.6
+            });
+
+            const redMat = new THREE.MeshPhysicalMaterial({
+                color: CONFIG.colors.accentRed,
+                metalness: 0.3, roughness: 0.2, clearcoat: 1.0,
+                emissive: 0x330000
+            });
+            
+            const candyMat = new THREE.MeshStandardMaterial({ map: caneTexture, roughness: 0.4 });
+
+            for (let i = 0; i < CONFIG.particles.ornamentCount; i++) {
+                const rand = Math.random();
+                let mesh, type;
+                
+                if (rand < 0.40) {
+                    // Previously Green Box -> Now Shiny Star
+                    mesh = new THREE.Mesh(starGeo, shinyStarMat);
+                    type = 'STAR';
+                } else if (rand < 0.70) {
+                    mesh = new THREE.Mesh(sphereGeo, goldMat); // Keep Gold Spheres
+                    type = 'GOLD_SPHERE';
+                } else if (rand < 0.92) {
+                    mesh = new THREE.Mesh(sphereGeo, goldMat); // More Gold Spheres
+                    type = 'GOLD_SPHERE';
+                } else if (rand < 0.97) {
+                    mesh = new THREE.Mesh(sphereGeo, redMat);
+                    type = 'RED';
+                } else {
+                    mesh = new THREE.Mesh(candyGeo, candyMat);
+                    type = 'CANE';
+                }
+
+                const s = 0.4 + Math.random() * 0.5;
+                mesh.scale.set(s,s,s);
+                mesh.rotation.set(Math.random()*6, Math.random()*6, Math.random()*6);
+                
+                mainGroup.add(mesh);
+                particleSystem.push(new Particle(mesh, type, false));
+            }
+
+            const topStarGeo = createStarGeometry(0.8, 1.8, 0.4);
+            const starMat = new THREE.MeshStandardMaterial({
+                color: 0xffdd88, emissive: 0xffaa00, emissiveIntensity: 1.0,
+                metalness: 1.0, roughness: 0
+            });
+            const star = new THREE.Mesh(topStarGeo, starMat);
+            star.position.set(0, CONFIG.particles.treeHeight/2 + 1.2, 0);
+            mainGroup.add(star);
+            
+            mainGroup.add(photoMeshGroup);
+        }
+
+        function createDust() {
+            const geo = new THREE.TetrahedronGeometry(0.08, 0);
+            const mat = new THREE.MeshBasicMaterial({ color: 0xffeebb, transparent: true, opacity: 0.8 });
+            
+            for(let i=0; i<CONFIG.particles.dustCount; i++) {
+                 const mesh = new THREE.Mesh(geo, mat);
+                 mesh.scale.setScalar(0.5 + Math.random());
+                 mainGroup.add(mesh);
+                 particleSystem.push(new Particle(mesh, 'DUST', true));
+            }
+        }
+
+        function createSnow() {
+            // Increase snow count and range
+            CONFIG.snow.count = 2000;
+            CONFIG.snow.range = 80;
+
+            snowGeo = new THREE.BufferGeometry();
+            const positions = [];
+            snowVelocities = [];
+
+            for (let i = 0; i < CONFIG.snow.count; i++) {
+                // Random start position in a large box
+                positions.push(
+                    (Math.random() - 0.5) * CONFIG.snow.range,
+                    (Math.random() - 0.5) * CONFIG.snow.range + 20, // Start higher
+                    (Math.random() - 0.5) * CONFIG.snow.range
+                );
+                // Individual velocities
+                snowVelocities.push(
+                    (Math.random() - 0.5) * 0.5, // x wobble
+                    -(Math.random() * 0.5 + 1.0) * CONFIG.snow.fallSpeed, // y speed (faster base)
+                    (Math.random() - 0.5) * 0.5 // z wobble
+                );
+            }
+
+            snowGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+            
+            // Create a simple circular snowflake texture
+            const canvas = document.createElement('canvas');
+            canvas.width = 32; canvas.height = 32;
+            const context = canvas.getContext('2d');
+            const gradient = context.createRadialGradient(16, 16, 0, 16, 16, 16);
+            gradient.addColorStop(0, 'rgba(255, 255, 255, 1)');
+            gradient.addColorStop(0.5, 'rgba(255, 255, 255, 0.5)');
+            gradient.addColorStop(1, 'rgba(255, 255, 255, 0)');
+            context.fillStyle = gradient;
+            context.fillRect(0, 0, 32, 32);
+            const texture = new THREE.CanvasTexture(canvas);
+
+            const material = new THREE.PointsMaterial({
+                color: 0xffffff,
+                size: 0.6, // Smaller snowflakes
+                map: texture,
+                transparent: true,
+                opacity: 0.8,
+                depthWrite: false,
+                blending: THREE.AdditiveBlending
+            });
+
+            snowSystem = new THREE.Points(snowGeo, material);
+            scene.add(snowSystem);
+        }
+
+        function updateSnow(dt) {
+            if (!snowSystem) return;
+            const positions = snowSystem.geometry.attributes.position.array;
+            
+            for (let i = 0; i < CONFIG.snow.count; i++) {
+                // Update Y
+                positions[i * 3 + 1] += snowVelocities[i * 3 + 1] * dt;
+                
+                // Add Wobble
+                positions[i * 3] += Math.sin(clock.elapsedTime + i) * 0.02; 
+                positions[i * 3 + 2] += Math.cos(clock.elapsedTime + i) * 0.02;
+
+                // Recycle Logic - Seamless Loop
+                // Reset when it falls below a certain point
+                if (positions[i * 3 + 1] < -30) {
+                    positions[i * 3 + 1] = 40 + Math.random() * 10; // Reset to top with variation
+                    // Randomize X and Z again to avoid patterns
+                    positions[i * 3] = (Math.random() - 0.5) * CONFIG.snow.range;
+                    positions[i * 3 + 2] = (Math.random() - 0.5) * CONFIG.snow.range;
+                }
+            }
+            snowSystem.geometry.attributes.position.needsUpdate = true;
+            // Removed rotation to keep them falling straight
+        }
+
+        // Default photos function removed as per user request
+        
+        function addPhotoToScene(texture) {
+            const frameGeo = new THREE.BoxGeometry(1.4, 1.4, 0.05);
+            const frameMat = new THREE.MeshStandardMaterial({ color: CONFIG.colors.champagneGold, metalness: 1.0, roughness: 0.1 });
+            const frame = new THREE.Mesh(frameGeo, frameMat);
+
+            const photoGeo = new THREE.PlaneGeometry(1.2, 1.2);
+            const photoMat = new THREE.MeshBasicMaterial({ map: texture });
+            const photo = new THREE.Mesh(photoGeo, photoMat);
+            photo.position.z = 0.04;
+
+            const group = new THREE.Group();
+            group.add(frame);
+            group.add(photo);
+            
+            const s = 0.8;
+            group.scale.set(s,s,s);
+            
+            photoMeshGroup.add(group);
+            particleSystem.push(new Particle(group, 'PHOTO', false));
+        }
+        
+        function handleImageUpload(e) {
+            const files = e.target.files;
+            if(!files.length) return;
+            Array.from(files).forEach(f => {
+                const reader = new FileReader();
+                reader.onload = (ev) => {
+                    new THREE.TextureLoader().load(ev.target.result, (t) => {
+                        t.colorSpace = THREE.SRGBColorSpace;
+                        addPhotoToScene(t);
+                    });
+                }
+                reader.readAsDataURL(f);
+            });
+        }
+
+        // --- MEDIAPIPE ---
+        async function initMediaPipe() {
+            video = document.getElementById('webcam');
+            webcamCanvas = document.getElementById('webcam-preview');
+            webcamCtx = webcamCanvas.getContext('2d');
+            webcamCanvas.width = 160; webcamCanvas.height = 120;
+
+            try {
+                // Force camera request EARLY to test permissions
+                if (navigator.mediaDevices?.getUserMedia) {
+                     // Just check permission, don't assign stream yet if not ready
+                     // Actually, let's just try to get the stream first to trigger the popup immediately
+                     const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+                     video.srcObject = stream;
+                     video.addEventListener("loadeddata", predictWebcam);
+                     log("Camera Access Granted");
+                } else {
+                     throw new Error("Browser does not support camera access");
+                }
+
+                // Try to load MediaPipe
+                // Use unpkg for better stability in some regions
+                const vision = await FilesetResolver.forVisionTasks(
+                    "https://unpkg.com/@mediapipe/tasks-vision@0.10.3/wasm"
+                );
+                handLandmarker = await HandLandmarker.createFromOptions(vision, {
+                    baseOptions: {
+                        modelAssetPath: `https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task`,
+                        delegate: "GPU"
+                    },
+                    runningMode: "VIDEO",
+                    numHands: 1
+                });
+                
+                // Camera is already started above
+            } catch (e) {
+                console.warn("MediaPipe failed to initialize:", e);
+                // Alert user about network/init errors
+                alert("AI 手势识别加载失败：\n" + e.message + "\n\n请检查网络连接，或尝试刷新页面。");
+            }
+        }
+
+        let lastVideoTime = -1;
+        async function predictWebcam() {
+            if (video.currentTime !== lastVideoTime) {
+                lastVideoTime = video.currentTime;
+                
+                // Draw video to canvas for debugging
+                if(webcamCtx && video.readyState >= 2) {
+                    webcamCtx.drawImage(video, 0, 0, webcamCanvas.width, webcamCanvas.height);
+                }
+
+                if (handLandmarker) {
+                    const result = handLandmarker.detectForVideo(video, performance.now());
+                    processGestures(result);
+                }
+            }
+            requestAnimationFrame(predictWebcam);
+        }
+
+        function processGestures(result) {
+            if (result.landmarks && result.landmarks.length > 0) {
+                STATE.hand.detected = true;
+                const lm = result.landmarks[0];
+                STATE.hand.x = (lm[9].x - 0.5) * 2; 
+                STATE.hand.y = (lm[9].y - 0.5) * 2;
+
+                const thumb = lm[4]; const index = lm[8]; const middle = lm[12]; const ring = lm[16]; const pinky = lm[20];
+                const wrist = lm[0];
+
+                // Gesture Primitives
+                const isIndexExtended = (index.y < lm[6].y); // Tip above PIP joint
+                const isMiddleCurled = (middle.y > lm[10].y); // Middle finger curled
+                const isRingCurled = (ring.y > lm[14].y);     // Ring finger curled
+                
+                // Relaxed "Point" Check: 
+                // Just ensure Index is extended AND Middle is curled. 
+                // We ignore Ring/Pinky to make it easier.
+                const isPointing = isIndexExtended && isMiddleCurled;
+                
+                // "Victory/Peace" Check:
+                // Index Extended, Middle Extended, Ring Curled
+                const isVictory = isIndexExtended && !isMiddleCurled && isRingCurled;
+
+                // Calculate average distance of fingertips from wrist for general "Open/Closed" state
+                const tips = [index, middle, ring, pinky];
+                let avgDist = 0;
+                tips.forEach(t => avgDist += Math.hypot(t.x - wrist.x, t.y - wrist.y));
+                avgDist /= 4;
+
+                let detectedGesture = null;
+
+                // 1. Pointing (Index Finger Up) - For Focus Mode
+                if (isPointing) {
+                    detectedGesture = 'POINT';
+                }
+                // 4. Victory (V Sign) - For Text Mode
+                else if (isVictory) {
+                    detectedGesture = 'VICTORY';
+                } 
+                // 2. Open Hand - For Scatter
+                else if (avgDist > 0.35) {
+                    detectedGesture = 'OPEN';
+                }
+                // 3. Fist - For Tree
+                else if (avgDist < 0.2) {
+                    detectedGesture = 'FIST';
+                }
+
+                // Swipe Detection Logic (Only when in FOCUS mode)
+                if (STATE.mode === 'FOCUS') {
+                    detectSwipe(lm[8]); // Track index finger tip
+                }
+
+                const now = performance.now();
+
+                // Gesture Hold Logic (for mode switching)
+                if (detectedGesture && detectedGesture === STATE.gesture.current) {
+                    const duration = now - STATE.gesture.startTime;
+                    
+                    // Show Feedback
+                    if (duration > 200 && duration < STATE.gesture.holdDuration) {
+                        const progress = Math.min(100, (duration / STATE.gesture.holdDuration) * 100);
+                        updateStatusUI(`Holding: ${detectedGesture} ${Math.floor(progress)}%`);
+                    }
+
+                    if (duration > STATE.gesture.holdDuration && (now - STATE.gesture.lastTriggerTime > STATE.gesture.cooldown)) {
+                        // Only trigger pointing if NOT in focus mode (since pointing is entry, swipe is nav)
+                        if (detectedGesture === 'POINT' && STATE.mode !== 'FOCUS') {
+                            triggerModeChange('POINT');
+                            STATE.gesture.lastTriggerTime = now;
+                        } else if (detectedGesture === 'VICTORY' && STATE.mode !== 'TEXT') {
+                            triggerModeChange('VICTORY');
+                            STATE.gesture.lastTriggerTime = now;
+                        } else if (detectedGesture !== 'POINT' && detectedGesture !== 'VICTORY') {
+                            triggerModeChange(detectedGesture);
+                            STATE.gesture.lastTriggerTime = now;
+                        }
+                    } 
+                } else {
+                    STATE.gesture.current = detectedGesture;
+                    STATE.gesture.startTime = now;
+                    if(detectedGesture === null) {
+                        if(STATE.mode === 'TREE') updateStatusUI("Mode: Christmas Tree");
+                        else if(STATE.mode === 'TEXT') updateStatusUI("Mode: Greeting");
+                    }
+                }
+            } else {
+                STATE.hand.detected = false;
+                STATE.gesture.current = null;
+            }
+        }
+
+        // Swipe Variables
+        let swipeStartY = null;
+        let swipeStartTime = 0;
+
+        function detectSwipe(fingerTip) {
+            if (swipeStartY === null) {
+                swipeStartY = fingerTip.y;
+                swipeStartTime = performance.now();
+            } else {
+                const deltaY = fingerTip.y - swipeStartY;
+                const deltaTime = performance.now() - swipeStartTime;
+
+                if (deltaTime > 500) { // Timeout, reset
+                    swipeStartY = fingerTip.y;
+                    swipeStartTime = performance.now();
+                }
+
+                // Downward Swipe Threshold
+                if (deltaY > 0.15) { 
+                    triggerModeChange('SWIPE_DOWN');
+                    swipeStartY = null; // Reset after trigger
+                } else if (Math.abs(deltaY) < 0.05) {
+                    // Small movement, keep start point
+                } else if (deltaY < -0.1) {
+                    // Upward movement, reset start
+                    swipeStartY = fingerTip.y; 
+                    swipeStartTime = performance.now();
+                }
+            }
+        }
+
+        function triggerModeChange(gesture) {
+            const photos = particleSystem.filter(p => p.type === 'PHOTO');
+            
+            if (gesture === 'POINT') {
+                if (STATE.mode !== 'FOCUS') {
+                    // Enter Focus Mode
+                    log(">>> ACTION: Point Detected -> Focus Mode <<<");
+                    STATE.mode = 'FOCUS';
+                    if (photos.length) {
+                        STATE.currentPhotoIndex = 0;
+                        STATE.focusTarget = photos[STATE.currentPhotoIndex].mesh;
+                    }
+                    updateStatusUI("Mode: Viewing Memories (Swipe Down for Next)");
+                }
+            } else if (gesture === 'SWIPE_DOWN') {
+                if (STATE.mode === 'FOCUS' && photos.length > 1) {
+                    STATE.currentPhotoIndex = (STATE.currentPhotoIndex + 1) % photos.length;
+                    STATE.focusTarget = photos[STATE.currentPhotoIndex].mesh;
+                    log(`>>> ACTION: Swipe Down -> Next Photo (${STATE.currentPhotoIndex + 1}/${photos.length}) <<<`);
+                }
+            } else if (gesture === 'FIST') {
+                log(">>> ACTION: FIST (Reset Tree) <<<");
+                STATE.mode = 'TREE';
+                STATE.focusTarget = null;
+                updateStatusUI("Mode: Christmas Tree");
+            } else if (gesture === 'OPEN') {
+                log(">>> ACTION: OPEN HAND (Scatter) <<<");
+                STATE.mode = 'SCATTER';
+                STATE.focusTarget = null;
+                updateStatusUI("Mode: Magic Scatter");
+            } else if (gesture === 'VICTORY') {
+                log(">>> ACTION: VICTORY (Text) <<<");
+                STATE.mode = 'TEXT';
+                STATE.focusTarget = null;
+                updateStatusUI("Mode: Greeting");
+            }
+        }
+
+        // Mouse Interaction for Photos & Rotation
+        let isDragging = false;
+        let previousMousePosition = { x: 0, y: 0 };
+        
+        function setupEvents() {
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+                composer.setSize(window.innerWidth, window.innerHeight);
+            });
+            document.getElementById('file-input').addEventListener('change', handleImageUpload);
+            
+            const raycaster = new THREE.Raycaster();
+            const mouse = new THREE.Vector2();
+            
+            // Mouse Down: Start Dragging
+            window.addEventListener('mousedown', (e) => {
+                isDragging = true;
+                previousMousePosition = { x: e.clientX, y: e.clientY };
+            });
+
+            // Mouse Up: Stop Dragging + Click Detection
+            window.addEventListener('mouseup', (event) => {
+                isDragging = false;
+                
+                // Only trigger click if we didn't drag much (avoid accidental clicks)
+                const dist = Math.hypot(event.clientX - previousMousePosition.x, event.clientY - previousMousePosition.y);
+                if (dist < 5) {
+                    // Calculate mouse position
+                    mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
+                    mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
+
+                    raycaster.setFromCamera(mouse, camera);
+                    const photos = particleSystem.filter(p => p.type === 'PHOTO').map(p => p.mesh);
+                    const intersects = raycaster.intersectObjects(photos, true);
+
+                    if (intersects.length > 0) {
+                        let target = intersects[0].object;
+                        while(target.parent && target.parent !== photoMeshGroup) target = target.parent;
+                        
+                        STATE.mode = 'FOCUS';
+                        STATE.focusTarget = target;
+                        updateStatusUI("Mode: Viewing Memories");
+                    }
+                }
+            });
+
+            // Mouse Move: Rotate Scene
+            window.addEventListener('mousemove', (e) => {
+                if (isDragging) {
+                    const deltaMove = {
+                        x: e.clientX - previousMousePosition.x,
+                        y: e.clientY - previousMousePosition.y
+                    };
+                    
+                    // Rotate the main group
+                    const rotateSpeed = 0.005;
+                    STATE.rotation.y += deltaMove.x * rotateSpeed;
+                    STATE.rotation.x += deltaMove.y * rotateSpeed;
+                    
+                    // Clamp X rotation to avoid flipping upside down
+                    STATE.rotation.x = Math.max(-0.5, Math.min(0.5, STATE.rotation.x));
+
+                    previousMousePosition = { x: e.clientX, y: e.clientY };
+                }
+            });
+
+            // Toggle UI logic - ONLY hide controls, keep title
+            window.addEventListener('keydown', (e) => {
+                const key = e.key.toLowerCase();
+                if (key === 'h') {
+                    const controls = document.querySelector('.upload-wrapper');
+                    if (controls) controls.classList.toggle('ui-hidden');
+                }
+                if (key === 'd') {
+                    const webcam = document.getElementById('webcam-wrapper');
+                    const dbg = document.getElementById('debug-console');
+                    if (webcam) webcam.style.opacity = (webcam.style.opacity === '1') ? '0' : '1';
+                    if (dbg) dbg.style.display = (dbg.style.display === 'block') ? 'none' : 'block';
+                    log("Debug Mode Toggled");
+                }
+            });
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const dt = clock.getDelta();
+
+            // Rotation Logic
+            if (STATE.mode === 'SCATTER' && STATE.hand.detected) {
+                const targetRotY = STATE.hand.x * Math.PI * 0.9; 
+                const targetRotX = STATE.hand.y * Math.PI * 0.25;
+                STATE.rotation.y += (targetRotY - STATE.rotation.y) * 3.0 * dt;
+                STATE.rotation.x += (targetRotX - STATE.rotation.x) * 3.0 * dt;
+            } else {
+                if(STATE.mode === 'TREE') {
+                    STATE.rotation.y += 0.3 * dt;
+                    STATE.rotation.x += (0 - STATE.rotation.x) * 2.0 * dt;
+                } else {
+                     STATE.rotation.y += 0.1 * dt; 
+                }
+            }
+
+            mainGroup.rotation.y = STATE.rotation.y;
+            mainGroup.rotation.x = STATE.rotation.x;
+
+            particleSystem.forEach(p => p.update(dt, STATE.mode, STATE.focusTarget));
+            updateVolumeParticles(dt, STATE.mode); // Update the new volume particles
+            updateSnow(dt);
+            updateBloomIntensity(STATE.mode); // Dynamic bloom
+            composer.render();
+        }
+
+        init();
+    </script>
+</body>
+</html>
